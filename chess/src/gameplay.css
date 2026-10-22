@@ -401,8 +401,8 @@ body.turn-black::after {
 
 .wendigo-piece {
   display: block;
-  width: 84%;
-  height: 84%;
+  width: 90%;
+  height: 90%;
   object-fit: contain;
   position: relative;
   z-index: 1;
