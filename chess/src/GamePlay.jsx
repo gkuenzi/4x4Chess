@@ -2849,6 +2849,18 @@ function GamePlay({ whiteDeck, blackDeck, whiteType, blackType, isMultiplayer = 
                 ? getCupidLinkedHighlightIndexes(currentlySelectedPiece, selected.index)
                 : []
               const isCupidLinkedHighlight = selected && region === 'center' && linkedHighlightIndexes.includes(index)
+              const isCupidTeamLinkHighlight = Boolean(
+                specialMode
+                && piece?.pctype === 'cupid'
+                && piece.id === currentlySelectedPiece?.id
+                && !isInspectingEnemyPiece
+                && piece.color === currentTurn
+                && getCupidLinkedIds(piece.id).some((linkedId) => (
+                  centerPieces.some((linkedPiece) => (
+                    linkedPiece?.id === linkedId && linkedPiece.color === piece.color
+                  ))
+                )),
+              )
               const isCupidSelectionTarget = Boolean(
                 specialMode
                 && currentlySelectedPiece?.pctype === 'cupid'
@@ -2885,6 +2897,7 @@ function GamePlay({ whiteDeck, blackDeck, whiteType, blackType, isMultiplayer = 
                             ${isPlutoServantHighlight ? 'special-outline' : ''}
                             ${specialMode && isSelected ? 'special-source' : ''}
                             ${isCupidLinkedHighlight ? 'cupid-linked' : ''}
+                            ${isCupidTeamLinkHighlight ? 'cupid-team-link' : ''}
                             ${isCupidSelectionTarget ? 'cupid-selection-target' : ''}
                             ${isValkMarkHighlight ? 'valk-mark-highlight' : ''}`}
                   onClick={() => handleCellClick(region, index)}
