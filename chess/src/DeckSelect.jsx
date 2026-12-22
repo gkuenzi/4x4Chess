@@ -221,11 +221,14 @@ function DeckSelect({ onStartGame, onStartBlitzGame, onHostOnline, mode = 'local
     const [whiteType, setWhiteTypes] = useState(deckTypes[0])
     const [blackType, setBlackTypes] = useState(deckTypes[0])
     const [selectedPiece, setSelectedPiece] = useState(null)
+    const [botDeckMode, setBotDeckMode] = useState('select') // 'select' or 'random'
 
     const isOnlineMode = mode === 'online'
     const isBotMode = mode === 'bot'
     const currentWhiteSet = lightImageSets[whiteDeck];
     const currentBlackSet = darkImageSets[blackDeck];
+    
+    const getRandomDeck = () => Math.floor(Math.random() * lightImageSets.length);
 
     return (
         <div className={`main-container ${(isOnlineMode || isBotMode) ? 'single-deck-mode' : ''}`}>
@@ -234,6 +237,7 @@ function DeckSelect({ onStartGame, onStartBlitzGame, onHostOnline, mode = 'local
 
             {(isOnlineMode || isBotMode) ? (
                 <div className='online-deck-selection'>
+                    {/* Player deck selection */}
                     <h3 className='light-deck-heading'>{deckNames[whiteDeck]}</h3>
                     <div className='deck-container'>
                         <button
@@ -276,11 +280,90 @@ function DeckSelect({ onStartGame, onStartBlitzGame, onHostOnline, mode = 'local
                             aria-label='Next deck'
                         >→</button>
                     </div>
+                    
+                    {/* Bot deck selection (only for bot mode) */}
+                    {isBotMode && (
+                        <>
+                            <h3 className='dark-deck-heading'>Bot Deck</h3>
+                            <div style={{ display: 'flex', gap: '10px', justifyContent: 'center', marginBottom: '20px' }}>
+                                <button 
+                                    className={`title-menu-button ${botDeckMode === 'select' ? 'selected' : ''}`}
+                                    onClick={() => setBotDeckMode('select')}
+                                    style={{ padding: '8px 16px' }}
+                                >
+                                    Choose
+                                </button>
+                                <button 
+                                    className={`title-menu-button ${botDeckMode === 'random' ? 'selected' : ''}`}
+                                    onClick={() => setBotDeckMode('random')}
+                                    style={{ padding: '8px 16px' }}
+                                >
+                                    Random
+                                </button>
+                            </div>
+                            
+                            {botDeckMode === 'select' && (
+                                <div>
+                                    <div className='deck-container'>
+                                        <button
+                                            type='button'
+                                            onClick={() => {
+                                                const nextDeck = blackDeck === 0 ? darkImageSets.length - 1 : blackDeck - 1;
+                                                setBlackDeck(nextDeck);
+                                                setBlackTypes(deckTypes[nextDeck]);
+                                            }}
+                                            className='changeBtn'
+                                            aria-label='Previous bot deck'
+                                        >←</button>
+                                        <div className='deck-display'>
+                                            {currentBlackSet.map((src, i) => (
+                                                <button
+                                                    key={i}
+                                                    type='button'
+                                                    className='piece-container piece-card'
+                                                    onClick={() => setSelectedPiece({
+                                                        image: src,
+                                                        name: deckPieceNames[blackDeck][i],
+                                                        type: deckTypes[blackDeck][i],
+                                                        rules: getPieceRules(blackDeck, i, deckTypes[blackDeck][i]),
+                                                        side: 'Bot',
+                                                    })}
+                                                >
+                                                    <img src={src} alt={deckPieceNames[blackDeck][i]} />
+                                                    <p className='piece-name piece-name-dark'>{deckPieceNames[blackDeck][i]}</p>
+                                                </button>
+                                            ))}
+                                        </div>
+                                        <button
+                                            type='button'
+                                            onClick={() => {
+                                                const nextDeck = blackDeck < darkImageSets.length - 1 ? blackDeck + 1 : 0;
+                                                setBlackDeck(nextDeck);
+                                                setBlackTypes(deckTypes[nextDeck]);
+                                            }}
+                                            className='changeBtn'
+                                            aria-label='Next bot deck'
+                                        >→</button>
+                                    </div>
+                                </div>
+                            )}
+                        </>
+                    )}
+                    
                     <button
                         className={isBotMode ? 'startBtn' : 'onlineBtn'}
                         onClick={() => {
                             if (isBotMode) {
-                                onStartGame(currentWhiteSet, currentBlackSet, whiteType, blackType);
+                                // If random mode, pick a random deck for bot
+                                let botDeckToUse = blackDeck;
+                                let botTypeToUse = blackType;
+                                
+                                if (botDeckMode === 'random') {
+                                    botDeckToUse = getRandomDeck();
+                                    botTypeToUse = deckTypes[botDeckToUse];
+                                }
+                                
+                                onStartGame(currentWhiteSet, darkImageSets[botDeckToUse], whiteType, botTypeToUse);
                             } else {
                                 onHostOnline(
                                     currentWhiteSet,

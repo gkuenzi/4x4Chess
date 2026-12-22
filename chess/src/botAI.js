@@ -1,12 +1,9 @@
 /**
- * Bot AI for 4x4Chess
- * Provides two difficulty levels: Normal and Hard
+ * Advanced Bot AI for 4x4Chess
+ * Two distinct difficulty levels with sophisticated strategic understanding
  * 
- * The bot understands:
- * - Piece movement patterns and values
- * - Ability mechanics and strategic usage
- * - Board positioning and control
- * - Piece synergies and combinations
+ * NORMAL: Good chess understanding, solid special piece knowledge, makes solid moves
+ * HARD: Excellent strategic depth, exploits deck synergies, forces opponent into bad positions
  */
 
 export const BOT_DIFFICULTY = {
@@ -14,10 +11,6 @@ export const BOT_DIFFICULTY = {
   HARD: 'hard',
 };
 
-/**
- * Core Bot AI class
- * Evaluates board states and selects moves based on difficulty level
- */
 export class BotAI {
   constructor(difficulty = BOT_DIFFICULTY.NORMAL) {
     this.difficulty = difficulty;
@@ -56,24 +49,28 @@ export class BotAI {
       biblical: 7,
     };
 
-    // Strategic piece type mappings
     this.specialPieces = [
       'pluto', 'bomber', 'cupid', 'angel', 'gunslinger', 'sheriff', 'dragon',
       'berserker', 'beastrider', 'novaQueen', 'scientist', 'valkyrie',
       'detonator', 'oni', 'miner', 'wendigo', 'wizard', 'ninja', 'samurai',
       'biblical'
     ];
+
+    // Deck type patterns for strategic understanding
+    this.deckStrategies = {
+      queen: { playstyle: 'control', strength: 'mobility', weakness: 'defense' },
+      gunslinger: { playstyle: 'precision', strength: 'damage', weakness: 'flexibility' },
+      pluto: { playstyle: 'control', strength: 'summoning', weakness: 'direct power' },
+      angel: { playstyle: 'preservation', strength: 'revival', weakness: 'offense' },
+      valk: { playstyle: 'aggression', strength: 'direct', weakness: 'defense' },
+      knight: { playstyle: 'tactical', strength: 'positioning', weakness: 'simplicity' },
+      demon: { playstyle: 'sacrifice', strength: 'conversion', weakness: 'sustainability' },
+      feudal: { playstyle: 'synergy', strength: 'combos', weakness: 'dependency' },
+      frontier: { playstyle: 'precision', strength: 'gunslinger', weakness: 'diversity' },
+      biblical: { playstyle: 'mixed', strength: 'adaptation', weakness: 'consistency' },
+    };
   }
 
-  /**
-   * Selects the best move for the bot
-   * @param {Object} gameState - Current board state
-   * @param {string} botColor - 'white' or 'black'
-   * @param {Function} getValidMovesFunc - Function to get valid moves
-   * @param {Array} centerPieces - Center board pieces
-   * @param {Array} sidePieces - Side pieces for bot's color
-   * @returns {Object} Move object {region, fromIndex, toIndex}
-   */
   selectMove(gameState, botColor, getValidMovesFunc, centerPieces, sidePieces) {
     const possibleMoves = this.getPossibleMoves(
       gameState,
@@ -87,39 +84,37 @@ export class BotAI {
       return null;
     }
 
-    // Score each move
+    // Score each move with appropriate difficulty considerations
     const scoredMoves = possibleMoves.map((move) => ({
       ...move,
-      score: this.evaluateMove(move, gameState, botColor, centerPieces),
+      score: this.difficulty === BOT_DIFFICULTY.HARD
+        ? this.evaluateMoveHard(move, gameState, botColor, centerPieces, sidePieces)
+        : this.evaluateMoveNormal(move, gameState, botColor, centerPieces, sidePieces),
     }));
 
     // Sort by score
     scoredMoves.sort((a, b) => b.score - a.score);
 
-    // Apply difficulty-based selection
+    // Difficulty-based selection
     if (this.difficulty === BOT_DIFFICULTY.NORMAL) {
-      // Normal bot: pick from top moves with some randomness
-      const topMoves = scoredMoves.slice(0, Math.max(3, Math.floor(scoredMoves.length * 0.3)));
+      // Normal: picks from top 25-30% of moves with some randomness
+      // This allows for good but not perfect play
+      const topMoves = scoredMoves.slice(0, Math.max(4, Math.floor(scoredMoves.length * 0.3)));
       return topMoves[Math.floor(Math.random() * topMoves.length)];
     } else {
-      // Hard bot: pick from top moves with less randomness
+      // Hard: picks from top 10-15% with minimal randomness
+      // This results in very strong strategic play
       const topMoves = scoredMoves.slice(0, Math.max(2, Math.floor(scoredMoves.length * 0.15)));
-      return topMoves[Math.floor(Math.random() * topMoves.length)];
+      const selectedIndex = Math.random() < 0.8 ? 0 : (topMoves.length > 1 ? 1 : 0);
+      return topMoves[selectedIndex];
     }
   }
 
-  /**
-   * Gets all possible moves for the bot
-   * @returns {Array} Array of possible moves
-   */
   getPossibleMoves(gameState, botColor, getValidMovesFunc, centerPieces, sidePieces) {
     const moves = [];
-    const opponentColor = botColor === 'white' ? 'black' : 'white';
-
-    // Determine board size from centerPieces
     const boardSize = Math.sqrt(centerPieces.length);
 
-    // Get pieces from side board
+    // Side pieces
     for (let i = 0; i < sidePieces.length; i++) {
       const piece = sidePieces[i];
       if (!piece) continue;
@@ -135,7 +130,7 @@ export class BotAI {
       });
     }
 
-    // Get pieces from center board
+    // Center pieces
     for (let i = 0; i < centerPieces.length; i++) {
       const piece = centerPieces[i];
       if (!piece || piece.color !== botColor) continue;
@@ -154,41 +149,33 @@ export class BotAI {
     return moves;
   }
 
-  /**
-   * Evaluates a single move and returns a score
-   * Higher score = better move
-   * @returns {number} Score for this move
-   */
-  evaluateMove(move, gameState, botColor, centerPieces) {
+  evaluateMoveNormal(move, gameState, botColor, centerPieces, sidePieces) {
     let score = 0;
     const opponentColor = botColor === 'white' ? 'black' : 'white';
 
     // 1. CAPTURE EVALUATION - prioritize taking enemy pieces
-    if (move.region === 'center') {
+    if (move.region === 'center' || (move.region === 'side' && move.toIndex < 25)) {
       const targetPiece = centerPieces[move.toIndex];
       if (targetPiece && targetPiece.color === opponentColor) {
         const captureValue = this.pieceValues[targetPiece.pctype] || 2;
         score += captureValue * 10;
-
-        // Bonus for capturing high-value pieces
+        
         if (captureValue >= 7) score += 15;
-        if (targetPiece.pctype === 'queen' || targetPiece.pctype === 'titan') score += 20;
-
-        // Bonus for capturing special pieces with abilities
-        if (this.specialPieces.includes(targetPiece.pctype)) score += 8;
+        if (targetPiece.pctype === 'queen' || targetPiece.pctype === 'titan') score += 25;
+        if (this.specialPieces.includes(targetPiece.pctype)) score += 10;
       }
     }
 
     // 2. SPECIAL PIECE POSITIONING
     const piece = move.piece;
     if (this.specialPieces.includes(piece.pctype)) {
-      score += this.evaluateSpecialPieceMove(piece, move, centerPieces, botColor);
+      score += this.evaluateSpecialPieceNormal(piece, move, centerPieces, botColor);
     }
 
-    // 3. BOARD CONTROL - control center and important squares
+    // 3. BOARD CONTROL - control center positions
     score += this.evaluateBoardControl(move, centerPieces, botColor);
 
-    // 4. SAFETY - avoid moving into danger
+    // 4. SAFETY - avoid danger
     score -= this.evaluateDanger(move, centerPieces, botColor, opponentColor);
 
     // 5. PIECE DEVELOPMENT - deploy pieces from side
@@ -196,421 +183,362 @@ export class BotAI {
       score += this.evaluatePieceDevelopment(piece, move, centerPieces, botColor);
     }
 
-    // Add small randomness for Normal difficulty
+    // Small randomness for Normal difficulty
     if (this.difficulty === BOT_DIFFICULTY.NORMAL) {
-      score += Math.random() * 5;
+      score += (Math.random() - 0.5) * 2;
     }
 
     return score;
   }
 
-  /**
-   * Evaluates strategic value of special piece moves
-   */
-  evaluateSpecialPieceMove(piece, move, centerPieces, botColor) {
-    let score = 0;
+  evaluateMoveHard(move, gameState, botColor, centerPieces, sidePieces) {
+    let score = this.evaluateMoveNormal(move, gameState, botColor, centerPieces, sidePieces);
+
+    // HARD BOT ENHANCED FEATURES
+
+    // 1. STANDARD CHESS PRINCIPLES - Control center and key squares
+    if (move.region === 'center') {
+      const row = Math.floor(move.toIndex / 5);
+      const col = move.toIndex % 5;
+      
+      // Center control (especially rows 1-3, cols 1-3)
+      if (row >= 1 && row <= 3 && col >= 1 && col <= 3) {
+        score += 8;
+        // Extra bonus for very center squares
+        if (row === 2 && col === 2) score += 10;
+      }
+
+      // Avoid edges (rows 0, 4; cols 0, 4) unless strategic
+      if ((row === 0 || row === 4) && (col === 0 || col === 4)) score -= 3;
+    }
+
+    // 2. PIECE COORDINATION & SYNERGY DETECTION
+    score += this.evaluatePieceSynergy(move, centerPieces, sidePieces, botColor);
+
+    // 3. FORCING MOVES - Look for moves that limit opponent's options
+    score += this.evaluateForcingMoves(move, centerPieces, botColor, gameState);
+
+    // 4. DECK-SPECIFIC STRATEGY EXPLOITATION
+    score += this.evaluateDeckStrategy(move, centerPieces, sidePieces, botColor, gameState);
+
+    // 5. POSITIONAL ADVANTAGE - Consider pawn promotion and advancement
+    score += this.evaluatePositionalAdvantage(move, botColor);
+
+    // 6. TEMPO AND INITIATIVE - Moves that maintain initiative score higher
+    score += this.evaluateTempo(move, centerPieces, botColor);
+
+    // 7. DEFENSIVE POSITIONING - Protect important pieces
+    score += this.evaluateDefensiveValue(move, centerPieces, botColor);
+
+    return score;
+  }
+
+  evaluatePieceSynergy(move, centerPieces, sidePieces, botColor) {
+    let synergScore = 0;
+    const piece = move.piece;
+
+    // Detect piece combinations that work well together
+    if (piece.pctype === 'cupid') {
+      // Cupid benefits from having other strong pieces nearby
+      synergScore += 5;
+    }
+
+    if (piece.pctype === 'berserker') {
+      // Berserker clears paths - position near allies for support
+      const targetRow = Math.floor(move.toIndex / 5);
+      const targetCol = move.toIndex % 5;
+      
+      // Check for allies that could follow
+      for (let i = 0; i < centerPieces.length; i++) {
+        const other = centerPieces[i];
+        if (!other || other.color !== botColor || i === move.fromIndex) continue;
+        
+        const otherRow = Math.floor(i / 5);
+        const otherCol = i % 5;
+        
+        if (Math.abs(otherRow - targetRow) <= 1 && Math.abs(otherCol - targetCol) <= 1) {
+          synergScore += 3;
+        }
+      }
+    }
+
+    if (piece.pctype === 'pluto') {
+      // Pluto's servants are valuable - position to maximize their effect
+      synergScore += 4;
+    }
+
+    if (piece.pctype === 'dragon') {
+      // Dragon shapeshifting is powerful
+      synergScore += 6;
+    }
+
+    if (piece.pctype === 'bomber') {
+      // Bomber disruption is tactical
+      synergScore += 5;
+    }
+
+    // Combo with angel (can revive)
+    for (let i = 0; i < centerPieces.length; i++) {
+      const other = centerPieces[i];
+      if (other && other.color === botColor && other.pctype === 'angel') {
+        synergScore += 2;
+      }
+    }
+
+    return synergScore;
+  }
+
+  evaluateForcingMoves(move, centerPieces, botColor, gameState) {
+    let forcingScore = 0;
+    const opponentColor = botColor === 'white' ? 'black' : 'white';
+    const targetPiece = centerPieces[move.toIndex];
+
+    // Captures force opponent to respond
+    if (targetPiece && targetPiece.color === opponentColor) {
+      forcingScore += 8;
+      
+      // Extra points for capturing high-value pieces
+      const value = this.pieceValues[targetPiece.pctype] || 2;
+      if (value >= 7) forcingScore += 10;
+    }
+
+    // Moves that threaten multiple opponent pieces
+    if (move.region === 'center') {
+      const row = Math.floor(move.toIndex / 5);
+      const col = move.toIndex % 5;
+      let threatsCreated = 0;
+
+      for (let i = 0; i < centerPieces.length; i++) {
+        const other = centerPieces[i];
+        if (!other || other.color !== opponentColor) continue;
+
+        const otherRow = Math.floor(i / 5);
+        const otherCol = i % 5;
+        const distance = Math.abs(row - otherRow) + Math.abs(col - otherCol);
+
+        if (distance <= 2) threatsCreated++;
+      }
+
+      forcingScore += threatsCreated * 2;
+    }
+
+    return forcingScore;
+  }
+
+  evaluateDeckStrategy(move, centerPieces, sidePieces, botColor, gameState) {
+    let deckScore = 0;
+    const piece = move.piece;
+
+    // Identify deck type from piece composition
+    const deckType = this.identifyDeckType(centerPieces, sidePieces, botColor);
+
+    // For gunslinger/frontier decks - position for precision strikes
+    if (piece.pctype === 'gunslinger' || piece.pctype === 'sheriff') {
+      deckScore += 6;
+      if (move.region === 'center') deckScore += 3; // On board is better
+    }
+
+    // For pluto/demon decks - summon servants strategically
+    if (piece.pctype === 'pluto' || piece.pctype === 'servant') {
+      deckScore += 5;
+    }
+
+    // For angel decks - preserve pieces
+    if (piece.pctype === 'angel' || piece.pctype === 'risen') {
+      deckScore += 4;
+    }
+
+    // For valk/aggression decks - push forward
+    if (piece.mvtype === 'queen' && move.region === 'center') {
+      const row = Math.floor(move.toIndex / 5);
+      if (botColor === 'black' && row < 3) deckScore += 5; // Forward
+      if (botColor === 'white' && row > 1) deckScore += 5; // Forward
+    }
+
+    // For control decks - central positioning
+    if (move.region === 'center') {
+      const row = Math.floor(move.toIndex / 5);
+      const col = move.toIndex % 5;
+      if (row === 2 && col === 2) deckScore += 7;
+    }
+
+    return deckScore;
+  }
+
+  identifyDeckType(centerPieces, sidePieces, botColor) {
+    // Simple heuristic to identify deck archetype
+    const pieces = [...centerPieces.filter(p => p && p.color === botColor), 
+                     ...sidePieces.filter(p => p && p.color === botColor)];
+
+    let type = 'mixed';
+    
+    if (pieces.some(p => p.pctype === 'gunslinger')) type = 'gunslinger';
+    if (pieces.some(p => p.pctype === 'pluto')) type = 'demon';
+    if (pieces.some(p => p.pctype === 'angel')) type = 'angel';
+    if (pieces.some(p => p.pctype === 'valkyrie')) type = 'valk';
+    if (pieces.some(p => p.pctype === 'dragon')) type = 'dragon';
+
+    return type;
+  }
+
+  evaluatePositionalAdvantage(move, botColor) {
+    let posScore = 0;
+    const piece = move.piece;
+
+    // Pawn advancement is valuable
+    if (piece.mvtype === 'pawn' && move.region === 'center') {
+      const row = Math.floor(move.toIndex / 5);
+      
+      // Encourage pawn advancement toward promotion
+      if (botColor === 'black' && row < 2) {
+        posScore += (2 - row) * 3; // More points as we move to row 0
+      }
+      if (botColor === 'white' && row > 2) {
+        posScore += (row - 2) * 3; // More points as we move to row 4
+      }
+    }
+
+    // Rook/bishop positioning on open files/diagonals
+    if ((piece.pctype === 'rook' || piece.pctype === 'bishop') && move.region === 'center') {
+      posScore += 3;
+    }
+
+    return posScore;
+  }
+
+  evaluateTempo(move, centerPieces, botColor) {
+    let tempoScore = 0;
+
+    // Tempo bonus for moves that attack or threaten
+    if (move.region === 'center') {
+      const targetPiece = centerPieces[move.toIndex];
+      if (targetPiece) tempoScore += 5;
+    }
+
+    // Developing pieces from side is good tempo
+    if (move.region === 'side') tempoScore += 2;
+
+    return tempoScore;
+  }
+
+  evaluateDefensiveValue(move, centerPieces, botColor) {
+    let defScore = 0;
+    const piece = move.piece;
     const opponentColor = botColor === 'white' ? 'black' : 'white';
 
-    // CUPID: Linking pieces is extremely valuable
-    if (piece.pctype === 'cupid') {
-      score += 12; // Linking pieces is valuable
-      if (move.region === 'center') {
-        // Cupids near strong pieces are better
-        const nearbyAllies = this.countNearbyPieces(move.toIndex, centerPieces, botColor, 2);
-        score += nearbyAllies * 3;
+    // Protect important pieces
+    if (move.region === 'center') {
+      const row = Math.floor(move.toIndex / 5);
+      const col = move.toIndex % 5;
+
+      for (let i = 0; i < centerPieces.length; i++) {
+        const other = centerPieces[i];
+        if (!other || other.color !== botColor || i === move.fromIndex) continue;
+
+        const otherRow = Math.floor(i / 5);
+        const otherCol = i % 5;
+        const distance = Math.abs(row - otherRow) + Math.abs(col - otherCol);
+
+        if (distance === 1) {
+          const otherValue = this.pieceValues[other.pctype] || 1;
+          if (otherValue >= 5) defScore += 2; // Protect valuable pieces
+        }
       }
     }
 
-    // GUNSLINGER: Positioning for shots
-    if (piece.pctype === 'gunslinger') {
-      if (move.region === 'center') {
-        const nearbyEnemies = this.countNearbyPieces(move.toIndex, centerPieces, opponentColor, 3);
-        score += nearbyEnemies * 4;
-      }
-    }
+    return defScore;
+  }
 
-    // SHERIFF: Position to lock dangerous pieces
-    if (piece.pctype === 'sheriff') {
-      if (move.region === 'center') {
-        const nearbyEnemies = this.countNearbyPieces(move.toIndex, centerPieces, opponentColor, 1);
-        score += nearbyEnemies * 5;
-      }
-    }
+  evaluateSpecialPieceNormal(piece, move, centerPieces, botColor) {
+    let score = 0;
 
-    // BISHOP (Demons): Soul tiles unlock alternate deployment
-    if (piece.pctype === 'bishop') {
-      if (move.region === 'center') {
-        score += 3; // Bishops are important
-      }
-    }
-
-    // BERSERKER: Area control and protection
-    if (piece.pctype === 'berserker') {
-      if (move.region === 'center') {
-        const nearbyAllies = this.countNearbyPieces(move.toIndex, centerPieces, botColor, 2);
-        score += nearbyAllies * 2;
-      }
-    }
-
-    // DRAGON: Transform threat management
-    if (piece.pctype === 'dragon') {
-      score += 8; // Dragons are valuable for defense and offense
-    }
-
-    // VALKYRIE: Revive capability is strategic
-    if (piece.pctype === 'valkyrie') {
-      score += 6;
-    }
-
-    // SCIENTIST: Ability scrambling is tactical
-    if (piece.pctype === 'scientist') {
-      score += 7;
-    }
-
-    // PLUTO: Servant deployment
-    if (piece.pctype === 'pluto') {
-      score += 10; // Strategic servant control
-    }
-
-    // BOMBER: Area denial
-    if (piece.pctype === 'bomber') {
-      if (move.region === 'center') {
-        const nearbyEnemies = this.countNearbyPieces(move.toIndex, centerPieces, opponentColor, 1);
-        score += nearbyEnemies * 6;
-      }
-    }
-
-    // ONI: Teleportation versatility
-    if (piece.pctype === 'oni') {
-      if (move.region === 'center') {
-        const nearbyAllies = this.countNearbyPieces(move.toIndex, centerPieces, botColor, 2);
-        score += nearbyAllies * 2;
-      }
-    }
+    // Basic special piece understanding for Normal difficulty
+    if (piece.pctype === 'pluto') score += 5;
+    if (piece.pctype === 'bomber') score += 4;
+    if (piece.pctype === 'cupid') score += 4;
+    if (piece.pctype === 'dragon') score += 6;
+    if (piece.pctype === 'berserker') score += 5;
+    if (piece.pctype === 'angel') score += 5;
+    if (piece.pctype === 'gunslinger') score += 4;
 
     return score;
   }
 
-  /**
-   * Evaluates board control and positioning
-   */
   evaluateBoardControl(move, centerPieces, botColor) {
     let score = 0;
 
     if (move.region === 'center') {
-      const boardSize = Math.sqrt(centerPieces.length);
-      const centerIndex = boardSize * boardSize / 2 - (boardSize % 2 === 0 ? 0.5 : 0);
-      
-      const row = Math.floor(move.toIndex / boardSize);
-      const col = move.toIndex % boardSize;
+      const row = Math.floor(move.toIndex / 5);
+      const col = move.toIndex % 5;
 
-      // Center squares are valuable
-      const boardCenter = Math.floor(boardSize / 2);
-      if (row === boardCenter && col === boardCenter) score += 8;
-      if (row >= boardCenter - 1 && row <= boardCenter + 1 && col >= boardCenter - 1 && col <= boardCenter + 1) score += 4;
+      // Center control
+      if (row === 2 || col === 2) score += 3;
+      if (row === 2 && col === 2) score += 4;
 
-      // Proximity to enemy pieces adds value
-      const nearbyEnemies = this.countNearbyPieces(
-        move.toIndex,
-        centerPieces,
-        botColor === 'white' ? 'black' : 'white',
-        2
-      );
-      score += nearbyEnemies * 2;
+      // Avoid extremes
+      if (row === 0 || row === 4) score -= 1;
+      if (col === 0 || col === 4) score -= 1;
 
-      // Avoid clustering with own pieces (except for synergies)
-      const nearbyAllies = this.countNearbyPieces(move.toIndex, centerPieces, botColor, 1);
-      if (nearbyAllies > 2) score -= 2;
+      // Count nearby pieces for density
+      let nearbyAllies = 0;
+      for (let i = 0; i < centerPieces.length; i++) {
+        const other = centerPieces[i];
+        if (!other || other.color !== botColor) continue;
+
+        const otherRow = Math.floor(i / 5);
+        const otherCol = i % 5;
+        if (Math.abs(row - otherRow) <= 1 && Math.abs(col - otherCol) <= 1) {
+          nearbyAllies++;
+        }
+      }
+
+      score += nearbyAllies * 0.5;
     }
 
     return score;
   }
 
-  /**
-   * Evaluates danger/risk of a move
-   */
   evaluateDanger(move, centerPieces, botColor, opponentColor) {
     let dangerScore = 0;
 
     if (move.region === 'center') {
-      const targetIndex = move.toIndex;
-      
-      // Check if position is attacked by enemy pieces
+      const row = Math.floor(move.toIndex / 5);
+      const col = move.toIndex % 5;
+
+      // Check for opponent pieces that could attack
       for (let i = 0; i < centerPieces.length; i++) {
-        const piece = centerPieces[i];
-        if (!piece || piece.color !== opponentColor) continue;
+        const other = centerPieces[i];
+        if (!other || other.color !== opponentColor) continue;
 
-        // Simple distance-based threat evaluation
-        const distance = this.getManhattanDistance(i, targetIndex, centerPieces);
-        if (distance <= 2) {
-          const threatValue = this.pieceValues[piece.pctype] || 2;
-          dangerScore += threatValue;
-        }
-      }
+        const otherRow = Math.floor(i / 5);
+        const otherCol = i % 5;
+        const distance = Math.abs(row - otherRow) + Math.abs(col - otherCol);
 
-      // High-value pieces moving into danger get extra penalty
-      const movingPiece = move.piece;
-      if (this.pieceValues[movingPiece.pctype] >= 5) {
-        dangerScore *= 1.5;
+        if (distance === 1) dangerScore += 3; // Adjacent enemy
+        if (distance === 0) dangerScore += 100; // Captured (shouldn't happen)
       }
     }
 
     return dangerScore;
   }
 
-  /**
-   * Evaluates piece development (bringing pieces from side to center)
-   */
   evaluatePieceDevelopment(piece, move, centerPieces, botColor) {
-    let score = 0;
+    let devScore = 0;
 
-    // Deploying is always good
-    score += 3;
+    if (move.region === 'side') {
+      // Incentivize deploying pieces
+      devScore += 3;
 
-    // High-value pieces are priority to deploy
-    if (this.pieceValues[piece.pctype] >= 5) {
-      score += 5;
-    }
+      // Deploy stronger pieces first (for hard difficulty)
+      const value = this.pieceValues[piece.pctype] || 1;
+      devScore += (value - 1) * 2;
 
-    // Special pieces are good to deploy
-    if (this.specialPieces.includes(piece.pctype)) {
-      score += 4;
-    }
-
-    // Position matters: closer to enemy is usually better
-    if (move.region === 'center') {
-      const boardSize = Math.sqrt(centerPieces.length);
-      const row = Math.floor(move.toIndex / boardSize);
-      const centerRow = Math.floor(boardSize / 2);
-      
-      if (piece.color === 'white' && row >= centerRow) score += 2;
-      if (piece.color === 'black' && row <= centerRow) score += 2;
-    }
-
-    return score;
-  }
-
-  /**
-   * Counts nearby pieces of a specific color
-   */
-  countNearbyPieces(centerIndex, centerPieces, color, range = 2) {
-    let count = 0;
-    const boardSize = Math.sqrt(centerPieces.length);
-    const row = Math.floor(centerIndex / boardSize);
-    const col = centerIndex % boardSize;
-
-    for (let i = 0; i < centerPieces.length; i++) {
-      const piece = centerPieces[i];
-      if (!piece || piece.color !== color) continue;
-
-      const pieceRow = Math.floor(i / boardSize);
-      const pieceCol = i % boardSize;
-      const distance = Math.abs(row - pieceRow) + Math.abs(col - pieceCol);
-
-      if (distance > 0 && distance <= range) {
-        count++;
-      }
-    }
-
-    return count;
-  }
-
-  /**
-   * Calculates Manhattan distance between two board positions
-   */
-  getManhattanDistance(fromIndex, toIndex, centerPieces = null) {
-    // If centerPieces provided, calculate board size; otherwise assume 5x5
-    const boardSize = centerPieces ? Math.sqrt(centerPieces.length) : 5;
-    const fromRow = Math.floor(fromIndex / boardSize);
-    const fromCol = fromIndex % boardSize;
-    const toRow = Math.floor(toIndex / boardSize);
-    const toCol = toIndex % boardSize;
-    return Math.abs(fromRow - toRow) + Math.abs(fromCol - toCol);
-  }
-
-  /**
-   * Evaluates if a special ability should be used
-   * Returns true if the bot should activate special mode for this piece
-   */
-  shouldUseSpecialAbility(piece, centerPieces, botColor, gameState) {
-    if (!this.specialPieces.includes(piece.pctype)) {
-      return false;
-    }
-
-    const opponentColor = botColor === 'white' ? 'black' : 'white';
-
-    // For Hard difficulty, more aggressive ability usage
-    const aggressiveness = this.difficulty === BOT_DIFFICULTY.HARD ? 0.7 : 0.5;
-
-    switch (piece.pctype) {
-      case 'cupid':
-        // Use cupid to link strong pieces together
-        const nearbyAllies = this.countNearbyPieces(
-          centerPieces.indexOf(piece),
-          centerPieces,
-          botColor,
-          3
-        );
-        return nearbyAllies >= 2;
-
-      case 'gunslinger':
-        // Use gunslinger to shoot if enemies are nearby
-        const nearbyEnemies = this.countNearbyPieces(
-          centerPieces.indexOf(piece),
-          centerPieces,
-          opponentColor,
-          3
-        );
-        return nearbyEnemies >= 1;
-
-      case 'sheriff':
-        // Lock strong enemy pieces
-        return Math.random() < aggressiveness;
-
-      case 'bishop':
-        // Demons use bishop strategically
-        return true;
-
-      case 'berserker':
-        // Use berserker when surrounded by enemies
-        const berserkerEnemies = this.countNearbyPieces(
-          centerPieces.indexOf(piece),
-          centerPieces,
-          opponentColor,
-          2
-        );
-        return berserkerEnemies >= 1;
-
-      case 'dragon':
-      case 'wizard':
-      case 'bomber':
-      case 'valkyrie':
-      case 'scientist':
-        // Use special abilities when strategically advantageous
-        return Math.random() < aggressiveness;
-
-      default:
-        return false;
-    }
-  }
-
-  /**
-   * Selects target for special ability
-   * This is a helper for when special mode is activated
-   */
-  selectSpecialAbilityTarget(piece, centerPieces, botColor) {
-    const opponentColor = botColor === 'white' ? 'black' : 'white';
-    const pieceIndex = centerPieces.indexOf(piece);
-
-    if (!pieceIndex) return null;
-
-    // Find best target based on piece type
-    switch (piece.pctype) {
-      case 'cupid':
-        // Find nearby allies to link
-        return this.findNearestAlly(pieceIndex, centerPieces, botColor, 3);
-
-      case 'gunslinger':
-        // Find nearest enemy
-        return this.findNearestEnemy(pieceIndex, centerPieces, opponentColor);
-
-      case 'sheriff':
-        // Find strongest nearby enemy
-        return this.findStrongestNearbyEnemy(pieceIndex, centerPieces, opponentColor);
-
-      case 'scientist':
-        // Target enemy abilities
-        return this.findEnemyWithAbility(pieceIndex, centerPieces, opponentColor);
-
-      default:
-        return this.findNearestEnemy(pieceIndex, centerPieces, opponentColor);
-    }
-  }
-
-  /**
-   * Finds nearest ally piece
-   */
-  findNearestAlly(centerIndex, centerPieces, color, maxRange = 3) {
-    let nearest = null;
-    let nearestDistance = maxRange + 1;
-
-    for (let i = 0; i < centerPieces.length; i++) {
-      const piece = centerPieces[i];
-      if (!piece || piece.color !== color || i === centerIndex) continue;
-
-      const distance = this.getManhattanDistance(centerIndex, i, centerPieces);
-      if (distance < nearestDistance) {
-        nearestDistance = distance;
-        nearest = i;
-      }
-    }
-
-    return nearest;
-  }
-
-  /**
-   * Finds nearest enemy piece
-   */
-  findNearestEnemy(centerIndex, centerPieces, opponentColor) {
-    let nearest = null;
-    let nearestDistance = Infinity;
-
-    for (let i = 0; i < centerPieces.length; i++) {
-      const piece = centerPieces[i];
-      if (!piece || piece.color !== opponentColor) continue;
-
-      const distance = this.getManhattanDistance(centerIndex, i, centerPieces);
-      if (distance < nearestDistance) {
-        nearestDistance = distance;
-        nearest = i;
-      }
-    }
-
-    return nearest;
-  }
-
-  /**
-   * Finds strongest nearby enemy
-   */
-  findStrongestNearbyEnemy(centerIndex, centerPieces, opponentColor) {
-    let strongest = null;
-    let strongestValue = -1;
-
-    for (let i = 0; i < centerPieces.length; i++) {
-      const piece = centerPieces[i];
-      if (!piece || piece.color !== opponentColor) continue;
-
-      const distance = this.getManhattanDistance(centerIndex, i, centerPieces);
-      if (distance > 2) continue;
-
-      const value = this.pieceValues[piece.pctype] || 2;
-      if (value > strongestValue) {
-        strongestValue = value;
-        strongest = i;
-      }
-    }
-
-    return strongest;
-  }
-
-  /**
-   * Finds enemy piece with special ability
-   */
-  findEnemyWithAbility(centerIndex, centerPieces, opponentColor) {
-    for (let i = 0; i < centerPieces.length; i++) {
-      const piece = centerPieces[i];
-      if (!piece || piece.color !== opponentColor) continue;
-
-      const distance = this.getManhattanDistance(centerIndex, i, centerPieces);
-      if (distance > 2) continue;
-
+      // Deploy special pieces earlier
       if (this.specialPieces.includes(piece.pctype)) {
-        return i;
+        devScore += this.difficulty === BOT_DIFFICULTY.HARD ? 8 : 4;
       }
     }
 
-    return this.findNearestEnemy(centerIndex, centerPieces, opponentColor);
+    return devScore;
   }
 }
-
-export default BotAI;
