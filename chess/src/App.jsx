@@ -17,6 +17,7 @@ function getWsUrl() {
 function App() {
   const [screenView, setScreenView] = useState('title');
   const [deckSelectMode, setDeckSelectMode] = useState('local');
+  const [botDifficulty, setBotDifficulty] = useState(null); // 'normal', 'hard', or null for pass & play
 
   const [selectedDecks, setSelectedDecks] = useState({ white: null, black: null });
   const [selectedTypes, setSelectedTypes] = useState({ white: null, black: null });
@@ -248,10 +249,20 @@ function App() {
                 className="title-menu-button"
                 onClick={() => {
                   setDeckSelectMode('local');
+                  setBotDifficulty(null);
                   setScreenView('deck-select');
                 }}
               >
                 Pass &amp; Play
+              </button>
+              <button
+                className="title-menu-button"
+                onClick={() => {
+                  setDeckSelectMode('bot');
+                  setScreenView('bot-difficulty');
+                }}
+              >
+                Play vs Bot
               </button>
               <span className="title-menu-tooltip" title="Coming Soon">
                 <button className="title-menu-button online-coming-soon" type="button" disabled>
@@ -263,10 +274,45 @@ function App() {
         </main>
       )}
 
+      {screenView === 'bot-difficulty' && (
+        <main className="title-screen">
+          <div className="title-menu">
+            <h1 className="game-title">Select Difficulty</h1>
+            <div className="title-menu-options">
+              <button
+                className="title-menu-button"
+                onClick={() => {
+                  setBotDifficulty('normal');
+                  setScreenView('deck-select');
+                }}
+              >
+                Normal
+              </button>
+              <button
+                className="title-menu-button"
+                onClick={() => {
+                  setBotDifficulty('hard');
+                  setScreenView('deck-select');
+                }}
+              >
+                Hard
+              </button>
+              <button
+                className="title-menu-button"
+                onClick={() => setScreenView('title')}
+              >
+                Back
+              </button>
+            </div>
+          </div>
+        </main>
+      )}
+
       {screenView === 'deck-select' && (
         <DeckSelect
           mode={deckSelectMode}
-          onBack={() => setScreenView('title')}
+          botDifficulty={botDifficulty}
+          onBack={() => setScreenView(deckSelectMode === 'bot' ? 'bot-difficulty' : 'title')}
           onStartGame={(whiteDeck, blackDeck, whiteType, blackType) => {
             setSelectedDecks({ white: whiteDeck, black: blackDeck });
             setSelectedTypes({ white: whiteType, black: blackType });
@@ -287,6 +333,7 @@ function App() {
           blackDeck={selectedDecks.black}
           whiteType={selectedTypes.white}
           blackType={selectedTypes.black}
+          botDifficulty={botDifficulty}
         />
       )}
 
@@ -296,6 +343,7 @@ function App() {
           blackDeck={selectedDecks.black}
           whiteType={selectedTypes.white}
           blackType={selectedTypes.black}
+          botDifficulty={botDifficulty}
         />
       )}
 

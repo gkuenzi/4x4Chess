@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import './gameplay.css'
+import { BotAI, BOT_DIFFICULTY } from './botAI'
 import lightGunslingerEmpty from './new-assets/sub-assets/light-outlaw-empty-Photoroom.png'
 import darkGunslingerEmpty from './new-assets/sub-assets/dark-outlaw-empty-Photoroom.png'
 import lightServant from './new-assets/sub-assets/light-servant-Photoroom.png'
@@ -35,7 +36,11 @@ const DRAGON_SHAPESHIFT_COOLDOWN_TURNS = 5
 
 
 
-function GamePlay({ whiteDeck, blackDeck, whiteType, blackType, isMultiplayer = false, playerColor = null, wsRef = null, onLeaveGame = null }) {
+function GamePlay({ whiteDeck, blackDeck, whiteType, blackType, isMultiplayer = false, playerColor = null, wsRef = null, onLeaveGame = null, botDifficulty = null }) {
+
+  const isBotGame = botDifficulty !== null
+  const botColor = 'black'
+  const bot = useRef(isBotGame ? new BotAI(botDifficulty === 'hard' ? BOT_DIFFICULTY.HARD : BOT_DIFFICULTY.NORMAL) : null).current
 
   const emptyGunslingerImages = {
     white: lightGunslingerEmpty,
@@ -3073,6 +3078,83 @@ function GamePlay({ whiteDeck, blackDeck, whiteType, blackType, isMultiplayer = 
 
     switchTurn()
   }, [remainingTime, currentTurn, gameOver, strikes])
+
+  const isBotMovingRef = useRef(false)
+  const pendingBotMoveRef = useRef(null)
+
+  // Handle bot move execution when selected changes (bot just selected a piece)
+  useEffect(() => {
+    if (!isBotMovingRef.current || !selected) return
+    if (pendingBotMoveRef.current === null) return
+
+    const { targetIndex } = pendingBotMoveRef.current
+
+    // Schedule move on next frame to ensure selected state is applied
+    requestAnimationFrame(() => {
+      moveSelectedPieceTo('center', targetIndex)
+      isBotMovingRef.current = false
+      pendingBotMoveRef.current = null
+    })
+  }, [selected])
+
+  // Bot AI: Make a move when it's the bot's turn
+  useEffect(() => {
+    if (!isBotGame || gameOver || currentTurn !== botColor) return
+    if (isMultiplayer) return
+
+    // Delay bot move slightly for better UX
+    const delay = setTimeout(() => {
+      const botSidePieces = bottomPieces
+      const botColorLocal = 'black'
+
+      // Get the move from the bot AI
+      const move = bot.selectMove(
+        {
+          centerPieces,
+          topPieces,
+          bottomPieces,
+          currentTurn,
+        },
+        botColorLocal,
+        getValidMoves,
+        centerPieces,
+        botSidePieces
+      )
+
+      if (!move) {
+        // No moves available, switch turn
+        switchTurn()
+        return
+      }
+
+      // Validate the move before executing
+      const sourceRegion = move.region === 'side' ? 'bottom' : move.region
+      const piece = getPiece(sourceRegion, move.fromIndex)
+
+      if (!piece || piece.isLocked || piece.color !== botColorLocal) {
+        switchTurn()
+        return
+      }
+
+      const cols = sourceRegion === 'center' ? CENTER_SIZE : BOARD_SIDE_WIDTH
+      const validMoves = getValidMoves(piece, sourceRegion, move.fromIndex, cols)
+
+      if (!validMoves.includes(move.toIndex)) {
+        switchTurn()
+        return
+      }
+
+      // Store the target move and mark that bot is moving
+      pendingBotMoveRef.current = { targetIndex: move.toIndex }
+      isBotMovingRef.current = true
+
+      // Select the piece (this will trigger the effect above when state updates)
+      setSelected({ region: sourceRegion, index: move.fromIndex })
+    }, 500)
+
+    return () => clearTimeout(delay)
+  }, [currentTurn, gameOver, isBotGame, centerPieces, topPieces, bottomPieces])
+
 
   const whiteMaterial = getTeamMaterial('white')
   const blackMaterial = getTeamMaterial('black')

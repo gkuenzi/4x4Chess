@@ -215,7 +215,7 @@ const getPieceRules = (deckIndex, pieceIndex, pieceType) => (
 )
 
 
-function DeckSelect({ onStartGame, onStartBlitzGame, onHostOnline, mode = 'local', onBack }) {
+function DeckSelect({ onStartGame, onStartBlitzGame, onHostOnline, mode = 'local', botDifficulty = null, onBack }) {
     const [whiteDeck, setWhiteDeck] = useState(0)
     const [blackDeck, setBlackDeck] = useState(0)
     const [whiteType, setWhiteTypes] = useState(deckTypes[0])
@@ -223,15 +223,16 @@ function DeckSelect({ onStartGame, onStartBlitzGame, onHostOnline, mode = 'local
     const [selectedPiece, setSelectedPiece] = useState(null)
 
     const isOnlineMode = mode === 'online'
+    const isBotMode = mode === 'bot'
     const currentWhiteSet = lightImageSets[whiteDeck];
     const currentBlackSet = darkImageSets[blackDeck];
 
     return (
-        <div className={`main-container ${isOnlineMode ? 'single-deck-mode' : ''}`}>
+        <div className={`main-container ${(isOnlineMode || isBotMode) ? 'single-deck-mode' : ''}`}>
             <button type='button' className='deck-back-btn' onClick={onBack}>Back</button>
-            <h2 className='title-Card'>Choose Your {isOnlineMode ? 'Deck' : 'Decks'}</h2>
+            <h2 className='title-Card'>Choose Your {(isOnlineMode || isBotMode) ? 'Deck' : 'Decks'}</h2>
 
-            {isOnlineMode ? (
+            {(isOnlineMode || isBotMode) ? (
                 <div className='online-deck-selection'>
                     <h3 className='light-deck-heading'>{deckNames[whiteDeck]}</h3>
                     <div className='deck-container'>
@@ -276,15 +277,21 @@ function DeckSelect({ onStartGame, onStartBlitzGame, onHostOnline, mode = 'local
                         >→</button>
                     </div>
                     <button
-                        className='onlineBtn'
-                        onClick={() => onHostOnline(
-                            currentWhiteSet,
-                            darkImageSets[whiteDeck],
-                            deckTypes[whiteDeck],
-                            deckTypes[whiteDeck],
-                        )}
+                        className={isBotMode ? 'startBtn' : 'onlineBtn'}
+                        onClick={() => {
+                            if (isBotMode) {
+                                onStartGame(currentWhiteSet, currentBlackSet, whiteType, blackType);
+                            } else {
+                                onHostOnline(
+                                    currentWhiteSet,
+                                    darkImageSets[whiteDeck],
+                                    deckTypes[whiteDeck],
+                                    deckTypes[whiteDeck],
+                                );
+                            }
+                        }}
                     >
-                        Continue Online
+                        {isBotMode ? 'Start Game' : 'Continue Online'}
                     </button>
                 </div>
             ) : (

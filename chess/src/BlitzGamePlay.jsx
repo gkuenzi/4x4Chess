@@ -1,11 +1,15 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import './blitz-gameplay.css'
+import { BotAI, BOT_DIFFICULTY } from './botAI'
 
 const BOARD_SIDE_WIDTH = 2
 const BOARD_SIDE_HEIGHT = 7
 const CENTER_SIZE = 4
 
-function BlitzGamePlay({ whiteDeck, blackDeck, whiteType, blackType }) {
+function BlitzGamePlay({ whiteDeck, blackDeck, whiteType, blackType, botDifficulty = null }) {
+  const isBotGame = botDifficulty !== null
+  const botColor = 'black'
+  const bot = useRef(isBotGame ? new BotAI(botDifficulty === 'hard' ? BOT_DIFFICULTY.HARD : BOT_DIFFICULTY.NORMAL) : null).current
   const pieceImages = {
     white: {
       pawn: whiteDeck?.[4],
@@ -526,6 +530,56 @@ function BlitzGamePlay({ whiteDeck, blackDeck, whiteType, blackType }) {
 
     switchTurn()
   }, [remainingTime, currentTurn, gameOver, strikes])
+
+  // Bot AI: Make a move when it's the bot's turn
+  useEffect(() => {
+    if (!isBotGame || gameOver || currentTurn !== botColor) return
+
+    // Delay bot move slightly for better UX
+    const delay = setTimeout(() => {
+      executeBotMove()
+    }, 300)
+
+    return () => clearTimeout(delay)
+  }, [currentTurn, gameOver, isBotGame, centerPieces, topPieces, bottomPieces])
+
+  const executeBotMove = () => {
+    const botSidePieces = bottomPieces
+    const botColor = 'black'
+
+    // Get the move from the bot AI
+    const move = bot.selectMove(
+      {
+        centerPieces,
+        topPieces,
+        bottomPieces,
+        currentTurn,
+      },
+      botColor,
+      getValidMoves,
+      centerPieces,
+      botSidePieces
+    )
+
+    if (!move) {
+      // No moves available, switch turn
+      switchTurn()
+      return
+    }
+
+    // Execute the move by setting selected and then moving
+    const sourceRegion = move.region === 'side' ? 'bottom' : move.region
+    
+    // We need to execute the move through moveSelectedPieceTo
+    // which expects selected to be set
+    setSelected({ region: sourceRegion, index: move.fromIndex })
+
+    // Use setTimeout to ensure state updates before move execution
+    setTimeout(() => {
+      // Always move to center
+      moveSelectedPieceTo('center', move.toIndex)
+    }, 50)
+  }
 
   const whiteMaterial = getTeamMaterial('white')
   const blackMaterial = getTeamMaterial('black')
